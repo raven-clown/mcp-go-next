@@ -8,6 +8,8 @@ Each line ends with the pull requests that made the change, such as `(#12)` or `
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-29
+
 ### Added
 
 - `AddTool` and `AddRawTool` register tools. `AddTool` infers the input and output schemas from Go types and validates arguments before the handler runs; `AddRawTool` sends a schema you wrote and passes arguments through unvalidated. `tools/call` returns an unknown tool as -32602, an `*Error` as a protocol error and any other error as an `isError` result. Options are `WithTitle`, `WithAnnotations`, `WithIcons`, `WithToolMeta` and `WithHeaderParam`. (#86)
@@ -77,7 +79,8 @@ The first building blocks. There is no server or client yet: this release has th
   - Typical tool arguments validate in about 3 µs.
   - (#71, #72)
 
-[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.1...v0.1.2
