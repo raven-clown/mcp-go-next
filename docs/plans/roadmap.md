@@ -10,7 +10,7 @@ Each outline task becomes one GitHub issue with labels, a milestone and Project 
 
 **Rows:** B1, B2 (handshake and sessions), B3 to B14, S1 to S4, S6 to S18, S20 (stdio), C1 to C10, T1 to T6, T9, T10, E4, O2, O4, O5, O7, O8, O9.
 
-**Plan:** `docs/plans/2026-11-22-v0.1.md`. Its "Order of work" section builds servers first, then the `legacy` initialize handshake, then clients, so that mcp-go-next can replace mark3labs/mcp-go in real projects before the rest of phase 1 lands. The handshake moved here from phase 2 because most hosts still speak 2025-11-25.
+**Plan:** `docs/plans/2026-11-22-v0.1.md`. Its "Order of work" section builds the servers first, then the `legacy` server handshake (L1, L2), then the clients, then the `legacy` client handshake (L3), so that mcp-go-next can replace mark3labs/mcp-go in real projects before the rest of phase 1 lands. The handshake moved here from phase 2 because most hosts still speak 2025-11-25.
 
 **Done when:**
 - every 2026-07-28 core conformance scenario passes, and so do `initialize` and `session-lifecycle` through `legacy`
