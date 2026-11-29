@@ -131,7 +131,7 @@ func TestDescribeToolsetDoesNotChangeVisibility(t *testing.T) {
 func TestToolsetsOnRequest(t *testing.T) {
 	var seen []string
 	s := newToolsetServer(WithToolsetSelector(func(context.Context, *Request) []string {
-		return []string{"y", "x", "y"}
+		return []string{"y", "x", "y", "nope"}
 	}))
 	s.Use(func(next Handler) Handler {
 		return HandlerFunc(func(ctx context.Context, req *Request) (protocol.Result, error) {

@@ -45,12 +45,17 @@ func (s *Server) resolveToolsets(ctx context.Context, req *Request) {
 		return
 	}
 	names := []string{DefaultToolset}
+	req.readOnly = false
 	for _, n := range s.cfg.selector(ctx, req) {
 		if n == ReadOnlyToolsets {
 			req.readOnly = true
 			continue
 		}
-		names = append(names, n)
+		// A name no tool has changes nothing visible, so it is not kept. Keeping it would only let
+		// a selector fill the cache with keys.
+		if slices.Contains(req.reg.toolsets, n) {
+			names = append(names, n)
+		}
 	}
 	slices.Sort(names)
 	req.toolsets = slices.Compact(names)

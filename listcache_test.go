@@ -68,7 +68,7 @@ func TestSelectionKeyNoCollision(t *testing.T) {
 	}
 	seen := map[string]int{}
 	for i, req := range cases {
-		key := selectionKey(req, protocol.CachePrivate)
+		key := selectionKey(req)
 		if j, ok := seen[key]; ok {
 			t.Errorf("selections %d and %d share key %q", j, i, key)
 		}

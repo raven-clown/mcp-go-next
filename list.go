@@ -60,7 +60,7 @@ func (s *Server) handleToolsList(ctx context.Context, req *Request) (protocol.Re
 	if err != nil {
 		return nil, err
 	}
-	// The scope is set here, not left to stamp, because it is part of the cached bytes.
+	// The handler sets the cache fields, so stamp leaves them alone and the cached page is reused.
 	return &toolsListResult{
 		CacheFields: protocol.CacheFields{TTLMs: s.cfg.cacheTTL.Milliseconds(), CacheScope: s.cacheScopeFor(req)},
 		tools:       pg.tools,

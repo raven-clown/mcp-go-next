@@ -56,28 +56,42 @@ func (r *toolsListResult) MarshalJSON() ([]byte, error) {
 
 // toolsPage returns the page of the tools req may see that cursor names. Without a filter the
 // pages are cached per selection.
+//
+// The lock covers only the map and the stored pages. The filter and the encoding run outside it, so
+// one slow filter does not hold up other lists. Two requests may encode the same page at once; both
+// results are the same, and the second store is harmless.
 func (s *Server) toolsPage(ctx context.Context, req *Request, cursor string) (listPage, error) {
 	c := &req.reg.lists
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	cacheable := s.cfg.filter == nil
+
 	var key string
 	var e *listEntry
 	if cacheable {
-		key = selectionKey(req, s.cacheScopeFor(req))
+		key = selectionKey(req)
+		c.mu.Lock()
 		e = c.entries[key]
+		c.mu.Unlock()
 	}
 	if e == nil {
 		e = &listEntry{keys: s.visibleKeys(ctx, req), pages: map[string]listPage{}, nexts: map[string]bool{}}
-		if cacheable && len(c.entries) < listCacheLimit {
-			if c.entries == nil {
-				c.entries = map[string]*listEntry{}
+		if cacheable {
+			c.mu.Lock()
+			if existing, ok := c.entries[key]; ok {
+				e = existing
+			} else if len(c.entries) < listCacheLimit {
+				if c.entries == nil {
+					c.entries = map[string]*listEntry{}
+				}
+				c.entries[key] = e
 			}
-			c.entries[key] = e
+			c.mu.Unlock()
 		}
 	}
-	if pg, ok := e.pages[cursor]; ok {
+
+	c.mu.Lock()
+	pg, hit := e.pages[cursor]
+	c.mu.Unlock()
+	if hit {
 		return pg, nil
 	}
 
@@ -90,12 +104,16 @@ func (s *Server) toolsPage(ctx context.Context, req *Request, cursor string) (li
 	if err != nil {
 		return listPage{}, err
 	}
-	pg := listPage{tools: tools, next: next}
-	if cacheable && (cursor == "" || e.nexts[cursor]) {
-		e.pages[cursor] = pg
-		if next != "" {
-			e.nexts[next] = true
+	pg = listPage{tools: tools, next: next}
+	if cacheable {
+		c.mu.Lock()
+		if cursor == "" || e.nexts[cursor] {
+			e.pages[cursor] = pg
+			if next != "" {
+				e.nexts[next] = true
+			}
 		}
+		c.mu.Unlock()
 	}
 	return pg, nil
 }
@@ -115,7 +133,7 @@ func (s *Server) visibleKeys(ctx context.Context, req *Request) []string {
 // the scope is part of the bytes.
 // Each name is written with its length, so a name that holds a separator cannot make two selections
 // share a key, and the count says where the names end.
-func selectionKey(req *Request, scope protocol.CacheScope) string {
+func selectionKey(req *Request) string {
 	var b strings.Builder
 	b.WriteString(strconv.Itoa(len(req.toolsets)))
 	for _, n := range req.toolsets {
@@ -129,8 +147,6 @@ func selectionKey(req *Request, scope protocol.CacheScope) string {
 	} else {
 		b.WriteString("|rw")
 	}
-	b.WriteString("|")
-	b.WriteString(string(scope))
 	return b.String()
 }
 
