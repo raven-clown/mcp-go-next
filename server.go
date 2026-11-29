@@ -79,11 +79,12 @@ type Server struct {
 	methods atomic.Pointer[map[string]Handler]
 	chain   atomic.Pointer[Handler]
 
-	// regMu serializes registry changes; readers load registry without it.
-	regMu    sync.Mutex
-	registry atomic.Pointer[snapshot]
-	// onChange, when set, hears about each kind of registry change after it is published.
+	reg registry
+	// onChange, when set, hears about each kind of registry change.
 	onChange func(changeKind)
+	// notifies is set once subscriptions/listen exists (Task 12). Until then discovery does not
+	// promise list changes or resource subscriptions.
+	notifies bool
 }
 
 func NewServer(info Info, opts ...ServerOption) *Server {
@@ -99,7 +100,7 @@ func NewServer(info Info, opts ...ServerOption) *Server {
 	empty := map[string]Handler{}
 	s.methods.Store(&empty)
 	s.rebuild()
-	s.registry.Store(newSnapshot())
+	s.reg.init()
 	s.registerBuiltins()
 	return s
 }
@@ -197,7 +198,7 @@ func (s *Server) observe(req *Request, call func()) {
 }
 
 func (s *Server) serve(ctx context.Context, req *Request) (res protocol.Result, err error) {
-	req.reg = s.registry.Load()
+	req.reg = s.reg.current()
 	defer func() {
 		if p := recover(); p != nil {
 			s.logError(fmt.Errorf("mcp: panic serving %s: %v\n%s", req.Method, p, debug.Stack()))

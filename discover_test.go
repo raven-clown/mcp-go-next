@@ -22,7 +22,6 @@ func discover(t *testing.T, s *Server) map[string]json.RawMessage {
 }
 
 func TestDiscoverCapabilities(t *testing.T) {
-	resources := `{"logging":{},"resources":{"subscribe":true,"listChanged":true}}`
 	tests := []struct {
 		name  string
 		opts  []ServerOption
@@ -32,16 +31,16 @@ func TestDiscoverCapabilities(t *testing.T) {
 		{"empty", nil, nil, `{"logging":{}}`},
 		{"tool", nil, func(sn *snapshot) {
 			sn.tools.items["t"] = protocol.Tool{Name: "t"}
-		}, `{"logging":{},"tools":{"listChanged":true}}`},
+		}, `{"logging":{},"tools":{}}`},
 		{"prompt", nil, func(sn *snapshot) {
 			sn.prompts.items["p"] = protocol.Prompt{Name: "p"}
-		}, `{"logging":{},"prompts":{"listChanged":true}}`},
+		}, `{"logging":{},"prompts":{}}`},
 		{"resource", nil, func(sn *snapshot) {
 			sn.resources.items["file:///a"] = protocol.Resource{URI: "file:///a", Name: "a"}
-		}, resources},
+		}, `{"logging":{},"resources":{}}`},
 		{"template", nil, func(sn *snapshot) {
 			sn.templates.items["file:///{x}"] = protocol.ResourceTemplate{URITemplate: "file:///{x}", Name: "x"}
-		}, resources},
+		}, `{"logging":{},"resources":{}}`},
 		{"extension", []ServerOption{WithExtension("x.example/tasks", map[string]any{"poll": true})}, nil,
 			`{"logging":{},"extensions":{"x.example/tasks":{"poll":true}}}`},
 	}
@@ -55,6 +54,17 @@ func TestDiscoverCapabilities(t *testing.T) {
 			assertJSON(t, tt.want, fields["capabilities"])
 		})
 	}
+}
+
+func TestDiscoverNotificationsNeedBroker(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"})
+	s.update(func(sn *snapshot) {
+		sn.tools.items["t"] = protocol.Tool{Name: "t"}
+		sn.resources.items["file:///a"] = protocol.Resource{URI: "file:///a", Name: "a"}
+	})
+	s.notifies = true
+	assertJSON(t, `{"logging":{},"tools":{"listChanged":true},"resources":{"subscribe":true,"listChanged":true}}`,
+		discover(t, s)["capabilities"])
 }
 
 func TestDiscoverVersionsAndInstructions(t *testing.T) {

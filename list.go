@@ -21,17 +21,19 @@ func page[V any](tb *table[V], cursor string, size int) ([]V, string, error) {
 		after := string(raw)
 		start = sort.Search(len(tb.keys), func(i int) bool { return tb.keys[i] > after })
 	}
-	end := min(start+size, len(tb.keys))
-	out := make([]V, 0, end-start)
-	for _, k := range tb.keys[start:end] {
+	n := min(size, len(tb.keys)-start)
+	out := make([]V, 0, n)
+	for _, k := range tb.keys[start : start+n] {
 		out = append(out, tb.items[k])
 	}
 	next := ""
-	if end > start && end < len(tb.keys) {
+	if end := start + n; n > 0 && end < len(tb.keys) {
 		next = base64.RawURLEncoding.EncodeToString([]byte(tb.keys[end-1]))
 	}
 	return out, next, nil
 }
+
+// Results share their values with the registry, so middleware must not change them.
 
 func (s *Server) pageSize() int {
 	if s.cfg.pageSize < 1 {

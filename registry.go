@@ -3,6 +3,8 @@ package mcp
 import (
 	"maps"
 	"sort"
+	"sync"
+	"sync/atomic"
 
 	"github.com/raven-clown/mcp-go-next/protocol"
 )
@@ -72,15 +74,49 @@ func (sn *snapshot) sortKeys() {
 	sn.templates.sortKeys()
 }
 
-// update applies fn to a copy of the registry and publishes the copy. Requests already running keep
-// the snapshot they started with. changed names the kinds fn touched.
+// registry keeps the tools, prompts, resources and templates. Changes go to a working copy, and the
+// copy is published as an immutable snapshot the next time a request or a list reads the registry.
+// Registering many items in a row therefore costs one copy and one sort, not one of each per item.
+type registry struct {
+	mu        sync.Mutex
+	work      *snapshot
+	dirty     atomic.Bool
+	published atomic.Pointer[snapshot]
+}
+
+func (r *registry) init() {
+	r.work = newSnapshot()
+	r.published.Store(newSnapshot())
+}
+
+// mutate applies fn to the working copy. The copy is marked dirty even when fn panics, so a
+// partial change is not silently left out of later snapshots.
+func (r *registry) mutate(fn func(*snapshot)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	defer r.dirty.Store(true)
+	fn(r.work)
+}
+
+// current returns the published snapshot, publishing pending changes first. Requests keep the
+// snapshot they started with, so a change made meanwhile does not reach them.
+func (r *registry) current() *snapshot {
+	if r.dirty.Load() {
+		r.mu.Lock()
+		if r.dirty.Load() {
+			next := r.work.clone()
+			next.sortKeys()
+			r.published.Store(next)
+			r.dirty.Store(false)
+		}
+		r.mu.Unlock()
+	}
+	return r.published.Load()
+}
+
+// update applies fn to the registry. changed names the kinds fn touched, for onChange.
 func (s *Server) update(fn func(*snapshot), changed ...changeKind) {
-	s.regMu.Lock()
-	next := s.registry.Load().clone()
-	fn(next)
-	next.sortKeys()
-	s.registry.Store(next)
-	s.regMu.Unlock()
+	s.reg.mutate(fn)
 	if s.onChange != nil {
 		for _, k := range changed {
 			s.onChange(k)

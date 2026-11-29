@@ -2,13 +2,16 @@ package mcp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/raven-clown/mcp-go-next/jsonrpc"
 	"github.com/raven-clown/mcp-go-next/protocol"
@@ -210,7 +213,7 @@ func TestRemoveEachKind(t *testing.T) {
 	s.RemovePrompt("p")
 	s.RemoveResource("file:///a")
 	s.RemoveResourceTemplate("file:///{x}")
-	sn := s.registry.Load()
+	sn := s.reg.current()
 	if len(sn.prompts.keys)+len(sn.resources.keys)+len(sn.templates.keys) != 0 {
 		t.Fatalf("keys left after removal: %v %v %v", sn.prompts.keys, sn.resources.keys, sn.templates.keys)
 	}
@@ -314,5 +317,65 @@ func TestRequestKeepsSnapshot(t *testing.T) {
 	}
 	if got := strings.Join(toolNames(listTools(t, s, "")), ","); got != "a,late" {
 		t.Fatalf("after the request = %s", got)
+	}
+}
+
+func TestCursorSurvivesRemovedKey(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"}, WithPageSize(100))
+	var names []string
+	for i := range 200 {
+		names = append(names, fmt.Sprintf("b%03d", i))
+	}
+	setTools(s, names...)
+	first := listTools(t, s, "")
+	s.RemoveTool("b100")
+	second := listTools(t, s, first.NextCursor)
+	got := toolNames(second)
+	if len(got) != 99 || got[0] != "b101" || got[98] != "b199" || second.NextCursor != "" {
+		t.Fatalf("page after the removed cursor key: %d items, first %s, last %s, next %q",
+			len(got), got[0], got[len(got)-1], second.NextCursor)
+	}
+}
+
+func TestHugePageSizeDoesNotOverflow(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"}, WithPageSize(math.MaxInt))
+	setTools(s, "a", "b", "c")
+	cursor := base64.RawURLEncoding.EncodeToString([]byte("a"))
+	res, code, err := callTools(s, 1, cursor)
+	if err != nil || code != 0 || strings.Join(toolNames(res), ",") != "b,c" {
+		t.Fatalf("page after a with a huge page size: code %d, err %v", code, err)
+	}
+}
+
+func TestUpdatePanicReleasesLock(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"})
+	func() {
+		defer func() { _ = recover() }()
+		s.update(func(*snapshot) { panic("boom") })
+	}()
+	done := make(chan struct{})
+	go func() {
+		setTools(s, "after")
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the registry stayed locked after a panic in update")
+	}
+}
+
+func BenchmarkRegisterOneByOne(b *testing.B) {
+	for _, n := range []int{1000, 5000} {
+		b.Run(fmt.Sprintf("tools=%d", n), func(b *testing.B) {
+			b.ReportAllocs()
+			for range b.N {
+				s := NewServer(Info{Name: "t", Version: "1"})
+				for i := range n {
+					name := fmt.Sprintf("t%06d", i)
+					s.update(func(sn *snapshot) { sn.tools.items[name] = protocol.Tool{Name: name} }, changeTools)
+				}
+			}
+		})
 	}
 }
