@@ -43,6 +43,8 @@ func (t *table[V]) sortKeys() {
 
 // snapshot is one published state of the registry. It is never changed after it is stored.
 type snapshot struct {
+	toolsets  []string
+	lists     listCache
 	tools     table[toolEntry]
 	prompts   table[protocol.Prompt]
 	resources table[protocol.Resource]
@@ -51,6 +53,7 @@ type snapshot struct {
 
 func newSnapshot() *snapshot {
 	return &snapshot{
+		toolsets:  []string{DefaultToolset},
 		tools:     emptyTable[toolEntry](),
 		prompts:   emptyTable[protocol.Prompt](),
 		resources: emptyTable[protocol.Resource](),
@@ -69,6 +72,7 @@ func (sn *snapshot) clone() *snapshot {
 
 func (sn *snapshot) sortKeys() {
 	sn.tools.sortKeys()
+	sn.toolsets = toolsetNames(sn.tools.items)
 	sn.prompts.sortKeys()
 	sn.resources.sortKeys()
 	sn.templates.sortKeys()

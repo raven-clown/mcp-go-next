@@ -8,6 +8,10 @@ Each line ends with the pull requests that made the change, such as `(#12)` or `
 
 ## [Unreleased]
 
+### Added
+
+- Toolsets. `InToolset` puts a tool in named toolsets, and tools with none are in `DefaultToolset`, which is always visible. `WithToolsetSelector` chooses the toolsets for each request after middleware has run, and `WithToolFilter` hides tools by a function. A hidden tool gets the same error as a tool that does not exist. `tools/list` pages are cached per selection and reset on each registration, and a list is private when the request has a principal, a selector or a filter. (#89)
+
 ## [0.1.5] - 2026-11-29
 
 ### Added
