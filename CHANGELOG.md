@@ -8,6 +8,10 @@ Each line ends with the pull requests that made the change, such as `(#12)` or `
 
 ## [Unreleased]
 
+### Added
+
+- `AddTool` and `AddRawTool` register tools. `AddTool` infers the input and output schemas from Go types and validates arguments before the handler runs; `AddRawTool` sends a schema you wrote and passes arguments through unvalidated. `tools/call` returns an unknown tool as -32602, an `*Error` as a protocol error and any other error as an `isError` result. Options are `WithTitle`, `WithAnnotations`, `WithIcons`, `WithToolMeta` and `WithHeaderParam`. (#86)
+
 ## [0.1.4] - 2026-11-29
 
 ### Added

@@ -361,10 +361,16 @@ func TestAddToolPanics(t *testing.T) {
 			})
 		}},
 		{"raw tool with invalid JSON schema", func(s *Server) {
-			AddRawTool(s, protocol.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":`)}, nil)
+			AddRawTool(s, protocol.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":`)}, noopRaw)
 		}},
 		{"raw tool with non-object schema", func(s *Server) {
-			AddRawTool(s, protocol.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":"string"}`)}, nil)
+			AddRawTool(s, protocol.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":"string"}`)}, noopRaw)
+		}},
+		{"raw tool with nil function", func(s *Server) {
+			AddRawTool(s, protocol.Tool{Name: "x"}, nil)
+		}},
+		{"typed tool with non-object output via pointer to string", func(s *Server) {
+			AddTool(s, "x", "", func(context.Context, *Request, weatherArgs) (*string, error) { return nil, nil })
 		}},
 	}
 	for _, tc := range cases {
@@ -376,6 +382,72 @@ func TestAddToolPanics(t *testing.T) {
 			}()
 			tc.fn(NewServer(Info{Name: "t", Version: "1"}))
 		})
+	}
+}
+
+func noopRaw(context.Context, *Request, json.RawMessage) (*protocol.CallToolResult, error) {
+	return nil, nil
+}
+
+func TestAddToolPointerOutput(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"})
+	AddTool(s, "find", "", func(_ context.Context, _ *Request, in weatherArgs) (*weatherOut, error) {
+		if in.City == "none" {
+			return nil, nil
+		}
+		return &weatherOut{City: in.City}, nil
+	})
+
+	res, _, code := callTool(t, s, "find", `{"city":"Bangkok"}`)
+	if code != 0 || res.IsError || string(res.StructuredContent) != `{"city":"Bangkok","tempC":0}` {
+		t.Errorf("found: code %d, structured %s", code, res.StructuredContent)
+	}
+	_, _, code = callTool(t, s, "find", `{"city":"none"}`)
+	if code != jsonrpc.CodeInternalError {
+		t.Errorf("nil pointer output: code %d, want internal error", code)
+	}
+}
+
+func TestAddToolMapInput(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"})
+	AddTool(s, "keys", "", func(_ context.Context, _ *Request, in map[string]any) (weatherOut, error) {
+		return weatherOut{City: fmt.Sprint(len(in))}, nil
+	})
+
+	res, _, code := callTool(t, s, "keys", `{"a":1,"b":"x"}`)
+	if code != 0 || res.IsError {
+		t.Fatalf("map input: code %d, isError %v", code, res != nil && res.IsError)
+	}
+	if got := string(res.StructuredContent); got != `{"city":"2","tempC":0}` {
+		t.Errorf("structuredContent = %s", got)
+	}
+}
+
+func TestCallToolResultNotMutated(t *testing.T) {
+	shared := &protocol.CallToolResult{Content: protocol.ContentList{protocol.TextContent{Text: "shared"}}}
+	s := NewServer(Info{Name: "t", Version: "1"})
+	AddTool(s, "shared", "", func(_ context.Context, _ *Request, _ weatherArgs) (*protocol.CallToolResult, error) {
+		return shared, nil
+	})
+
+	for range 2 {
+		if _, _, code := callTool(t, s, "shared", `{"city":"x"}`); code != 0 {
+			t.Fatalf("code %d", code)
+		}
+	}
+	if shared.ResultType != "" || shared.Meta != nil {
+		t.Errorf("handler's result was written to: resultType %q, meta %v", shared.ResultType, shared.Meta)
+	}
+}
+
+func TestRawToolError(t *testing.T) {
+	s := NewServer(Info{Name: "t", Version: "1"})
+	AddRawTool(s, protocol.Tool{Name: "raw"}, func(context.Context, *Request, json.RawMessage) (*protocol.CallToolResult, error) {
+		return nil, errors.New("upstream down")
+	})
+	res, _, code := callTool(t, s, "raw", "")
+	if code != 0 || !res.IsError || textOf(t, res) != "upstream down" {
+		t.Errorf("raw error: code %d, result %+v", code, res)
 	}
 }
 

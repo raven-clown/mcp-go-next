@@ -128,12 +128,20 @@ func AddRawTool(s *Server, tool protocol.Tool, fn RawToolFunc) {
 	if tool.Name == "" {
 		panic("mcp: AddRawTool: empty tool name")
 	}
+	if fn == nil {
+		panic(fmt.Sprintf("mcp: AddRawTool(%q): nil function", tool.Name))
+	}
 	if len(tool.InputSchema) > 0 && !isObjectSchema(tool.InputSchema) {
 		panic(fmt.Sprintf("mcp: AddRawTool(%q): input schema must be a JSON object schema", tool.Name))
 	}
 	if len(tool.OutputSchema) > 0 && !isObjectSchema(tool.OutputSchema) {
 		panic(fmt.Sprintf("mcp: AddRawTool(%q): output schema must be a JSON object schema", tool.Name))
 	}
+	// The caller keeps its own values, so later changes to them cannot race with listing.
+	tool.InputSchema = slices.Clone(tool.InputSchema)
+	tool.OutputSchema = slices.Clone(tool.OutputSchema)
+	tool.Icons = slices.Clone(tool.Icons)
+	tool.Meta = maps.Clone(tool.Meta)
 	s.addTool(tool.Name, toolEntry{tool: tool, call: rawCall(fn)})
 }
 
@@ -187,6 +195,10 @@ func typedCall[In, Out any](fn ToolFunc[In, Out], schema jsonschema.Schema) func
 		if err != nil {
 			return nil, fmt.Errorf("mcp: encode tool output: %w", err)
 		}
+		// A nil pointer or map encodes as null, which is not a valid structured result.
+		if string(b) == "null" {
+			return nil, errors.New("mcp: tool returned a null output")
+		}
 		return &protocol.CallToolResult{
 			Content:           protocol.ContentList{protocol.TextContent{Text: string(b)}},
 			StructuredContent: b,
@@ -211,10 +223,13 @@ func finishCall(res *protocol.CallToolResult, err error) (protocol.Result, error
 		}
 		return toolError(err.Error()), nil
 	}
+	// stamp writes resultType and _meta into the result, so a result the tool keeps, such as a
+	// package-level value, is copied first. The copy is shallow: stamp replaces fields, not map contents.
 	if res == nil {
-		res = &protocol.CallToolResult{}
+		return &protocol.CallToolResult{}, nil
 	}
-	return res, nil
+	c := *res
+	return &c, nil
 }
 
 func toolError(msg string) *protocol.CallToolResult {
@@ -224,11 +239,24 @@ func toolError(msg string) *protocol.CallToolResult {
 	}
 }
 
+// isObjectSchema reports whether raw names "object" as its type. A map infers to ["object","null"],
+// so a type list counts when it contains "object".
 func isObjectSchema(raw json.RawMessage) bool {
 	var s struct {
-		Type string `json:"type"`
+		Type json.RawMessage `json:"type"`
 	}
-	return json.Unmarshal(raw, &s) == nil && s.Type == "object"
+	if json.Unmarshal(raw, &s) != nil {
+		return false
+	}
+	var one string
+	if json.Unmarshal(s.Type, &one) == nil {
+		return one == "object"
+	}
+	var many []string
+	if json.Unmarshal(s.Type, &many) == nil {
+		return slices.Contains(many, "object")
+	}
+	return false
 }
 
 // withHeaderParams adds x-mcp-header to the properties named in headers. The schema is decoded with
