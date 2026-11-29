@@ -8,6 +8,12 @@ Each line ends with the pull requests that made the change, such as `(#12)` or `
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-29
+
+### Added
+
+- `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list` return pages in key order. A cursor stays valid when items are added or removed between pages, and an invalid cursor gets -32602. `server/discover` reports the capabilities the registry has, so logging is always present and the list-change flags wait for subscriptions. Registration is cheap: 5,000 tools registered one at a time take 0.8 ms in total, since the registry publishes once per read. The functions that add tools arrive with Task 8. (#84)
+
 ## [0.1.3] - 2026-11-22
 
 ### Added
@@ -67,7 +73,8 @@ The first building blocks. There is no server or client yet: this release has th
   - Typical tool arguments validate in about 3 µs.
   - (#71, #72)
 
-[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.0...v0.1.1
