@@ -45,6 +45,7 @@ func (s *Server) pageSize() int {
 func (s *Server) registerBuiltins() {
 	s.handle(protocol.MethodDiscover, HandlerFunc(s.handleDiscover))
 	s.handle(protocol.MethodToolsList, HandlerFunc(s.handleToolsList))
+	s.handle(protocol.MethodToolsCall, HandlerFunc(s.handleToolsCall))
 	s.handle(protocol.MethodResourcesList, HandlerFunc(s.handleResourcesList))
 	s.handle(protocol.MethodResourceTemplatesList, HandlerFunc(s.handleResourceTemplatesList))
 	s.handle(protocol.MethodPromptsList, HandlerFunc(s.handlePromptsList))
@@ -55,11 +56,15 @@ func (s *Server) handleToolsList(_ context.Context, req *Request) (protocol.Resu
 	if err := req.DecodeParams(&p); err != nil {
 		return nil, err
 	}
-	items, next, err := page(&req.reg.tools, p.Cursor, s.pageSize())
+	entries, next, err := page(&req.reg.tools, p.Cursor, s.pageSize())
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.ListToolsResult{Tools: items, NextCursor: next}, nil
+	tools := make([]protocol.Tool, len(entries))
+	for i, e := range entries {
+		tools[i] = e.tool
+	}
+	return &protocol.ListToolsResult{Tools: tools, NextCursor: next}, nil
 }
 
 func (s *Server) handleResourcesList(_ context.Context, req *Request) (protocol.Result, error) {
