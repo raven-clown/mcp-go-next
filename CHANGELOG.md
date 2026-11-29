@@ -8,6 +8,8 @@ Each line ends with the pull requests that made the change, such as `(#12)` or `
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-29
+
 ### Added
 
 - Toolsets. `InToolset` puts a tool in named toolsets, and tools with none are in `DefaultToolset`, which is always visible. `WithToolsetSelector` chooses the toolsets for each request after middleware has run, and `WithToolFilter` hides tools by a function. A hidden tool gets the same error as a tool that does not exist. `tools/list` pages are cached per selection and reset on each registration, and a list is private when the request has a principal, a selector or a filter. (#89)
@@ -83,7 +85,8 @@ The first building blocks. There is no server or client yet: this release has th
   - Typical tool arguments validate in about 3 µs.
   - (#71, #72)
 
-[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/raven-clown/mcp-go-next/compare/v0.1.2...v0.1.3
