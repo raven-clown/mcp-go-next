@@ -55,6 +55,27 @@ func TestFilterBypassesCache(t *testing.T) {
 	}
 }
 
+// Selections that differ must not share a cache key, even when a name contains a separator.
+func TestSelectionKeyNoCollision(t *testing.T) {
+	cases := []*Request{
+		{toolsets: []string{"default", "x,y"}},
+		{toolsets: []string{"default", "x", "y"}},
+		{toolsets: []string{"default", "x|ro"}},
+		{toolsets: []string{"default", "x"}, readOnly: true},
+		{toolsets: []string{"default", "x"}},
+		{toolsets: []string{"default", "x:1:y"}},
+		{toolsets: []string{"default", "x", "1:y"}},
+	}
+	seen := map[string]int{}
+	for i, req := range cases {
+		key := selectionKey(req, protocol.CachePrivate)
+		if j, ok := seen[key]; ok {
+			t.Errorf("selections %d and %d share key %q", j, i, key)
+		}
+		seen[key] = i
+	}
+}
+
 func TestForgedCursorNotCached(t *testing.T) {
 	s := newToolsetServer()
 	listToolsRaw(t, s)

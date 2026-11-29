@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -112,11 +113,21 @@ func (s *Server) visibleKeys(ctx context.Context, req *Request) []string {
 
 // selectionKey names what req may see: its toolsets, its read-only flag and its cache scope, since
 // the scope is part of the bytes.
+// Each name is written with its length, so a name that holds a separator cannot make two selections
+// share a key, and the count says where the names end.
 func selectionKey(req *Request, scope protocol.CacheScope) string {
 	var b strings.Builder
-	b.WriteString(strings.Join(req.toolsets, ","))
+	b.WriteString(strconv.Itoa(len(req.toolsets)))
+	for _, n := range req.toolsets {
+		b.WriteString(":")
+		b.WriteString(strconv.Itoa(len(n)))
+		b.WriteString(":")
+		b.WriteString(n)
+	}
 	if req.readOnly {
 		b.WriteString("|ro")
+	} else {
+		b.WriteString("|rw")
 	}
 	b.WriteString("|")
 	b.WriteString(string(scope))
