@@ -51,20 +51,21 @@ func (s *Server) registerBuiltins() {
 	s.handle(protocol.MethodPromptsList, HandlerFunc(s.handlePromptsList))
 }
 
-func (s *Server) handleToolsList(_ context.Context, req *Request) (protocol.Result, error) {
+func (s *Server) handleToolsList(ctx context.Context, req *Request) (protocol.Result, error) {
 	var p protocol.PaginatedParams
 	if err := req.DecodeParams(&p); err != nil {
 		return nil, err
 	}
-	entries, next, err := page(&req.reg.tools, p.Cursor, s.pageSize())
+	pg, err := s.toolsPage(ctx, req, p.Cursor)
 	if err != nil {
 		return nil, err
 	}
-	tools := make([]protocol.Tool, len(entries))
-	for i, e := range entries {
-		tools[i] = e.tool
-	}
-	return &protocol.ListToolsResult{Tools: tools, NextCursor: next}, nil
+	// The scope is set here, not left to stamp, because it is part of the cached bytes.
+	return &toolsListResult{
+		CacheFields: protocol.CacheFields{TTLMs: s.cfg.cacheTTL.Milliseconds(), CacheScope: s.cacheScopeFor(req)},
+		tools:       pg.tools,
+		next:        pg.next,
+	}, nil
 }
 
 func (s *Server) handleResourcesList(_ context.Context, req *Request) (protocol.Result, error) {

@@ -23,9 +23,10 @@ type RawToolFunc func(ctx context.Context, req *Request, args json.RawMessage) (
 
 // toolEntry is one registered tool: its wire form, its header params, and the code a call runs.
 type toolEntry struct {
-	tool    protocol.Tool
-	headers map[string]string
-	call    func(ctx context.Context, req *Request, args json.RawMessage) (protocol.Result, error)
+	tool     protocol.Tool
+	headers  map[string]string
+	toolsets []string
+	call     func(ctx context.Context, req *Request, args json.RawMessage) (protocol.Result, error)
 }
 
 type toolConfig struct {
@@ -34,6 +35,12 @@ type toolConfig struct {
 	icons       []protocol.Icon
 	meta        map[string]any
 	headers     map[string]string
+	toolsets    []string
+}
+
+// InToolset puts a tool in the named toolsets. A tool that names none is in DefaultToolset.
+func InToolset(names ...string) ToolOption {
+	return func(c *toolConfig) { c.toolsets = append(c.toolsets, names...) }
 }
 
 // ToolOption sets a field of a typed tool that its schema does not supply.
@@ -118,7 +125,7 @@ func AddTool[In, Out any](s *Server, name, description string, fn ToolFunc[In, O
 	if err != nil {
 		panic(fmt.Sprintf("mcp: AddTool(%q): compile input schema: %v", name, err))
 	}
-	s.addTool(name, toolEntry{tool: tool, headers: cfg.headers, call: typedCall(fn, schema)})
+	s.addTool(name, toolEntry{tool: tool, headers: cfg.headers, toolsets: cfg.toolsets, call: typedCall(fn, schema)})
 }
 
 // AddRawTool registers a tool whose schema the caller wrote. The schema is sent as given, with key
@@ -156,6 +163,9 @@ func (s *Server) HeaderParams(tool string) map[string]string {
 }
 
 func (s *Server) addTool(name string, e toolEntry) {
+	if len(e.toolsets) == 0 {
+		e.toolsets = []string{DefaultToolset}
+	}
 	s.update(func(sn *snapshot) { sn.tools.items[name] = e }, changeTools)
 }
 
@@ -165,7 +175,8 @@ func (s *Server) handleToolsCall(ctx context.Context, req *Request) (protocol.Re
 		return nil, err
 	}
 	e, ok := req.reg.tools.items[p.Name]
-	if !ok {
+	// A tool the request cannot see gets the same error as a tool that does not exist.
+	if !ok || !s.toolVisible(ctx, req, e) {
 		return nil, ErrInvalidParams("unknown tool: " + p.Name)
 	}
 	args := p.Arguments

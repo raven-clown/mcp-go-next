@@ -26,6 +26,8 @@ type serverConfig struct {
 	validator    jsonschema.Validator
 	extensions   map[string]protocol.Object
 	observers    []Observer
+	selector     func(ctx context.Context, req *Request) []string
+	filter       func(ctx context.Context, req *Request, t protocol.Tool) bool
 }
 
 type ServerOption func(*serverConfig)
@@ -85,6 +87,10 @@ type Server struct {
 	// notifies is set once subscriptions/listen exists (Task 12). Until then discovery does not
 	// promise list changes or resource subscriptions.
 	notifies bool
+
+	// encodes counts tools/list page encodings, so tests can tell a cache hit from a re-encode.
+	encodes     atomic.Int64
+	toolsetDesc map[string]string
 }
 
 func NewServer(info Info, opts ...ServerOption) *Server {
@@ -160,6 +166,8 @@ func (s *Server) handle(name string, h Handler) {
 }
 
 func (s *Server) dispatch(ctx context.Context, req *Request) (protocol.Result, error) {
+	// Toolsets are resolved here, after middleware has set the principal and before the handler runs.
+	s.resolveToolsets(ctx, req)
 	h, ok := (*s.methods.Load())[req.Method]
 	if !ok {
 		return nil, ErrMethodNotFound(req.Method)
@@ -226,13 +234,13 @@ func (s *Server) serve(ctx context.Context, req *Request) (res protocol.Result, 
 	if res == nil {
 		res = &protocol.EmptyResult{}
 	}
-	s.stamp(res)
+	s.stamp(req, res)
 	return res, nil
 }
 
 // stamp fills the fields every result carries. It writes into res, which is why a Handler returns
 // a fresh result on every call.
-func (s *Server) stamp(res protocol.Result) {
+func (s *Server) stamp(req *Request, res protocol.Result) {
 	base := res.Base()
 	if base.ResultType == "" {
 		base.ResultType = protocol.ResultComplete
@@ -250,7 +258,7 @@ func (s *Server) stamp(res protocol.Result) {
 			if f.TTLMs == 0 {
 				f.TTLMs = s.cfg.cacheTTL.Milliseconds()
 			}
-			f.CacheScope = s.cfg.cacheScope
+			f.CacheScope = s.cacheScopeFor(req)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync/atomic"
 
 	"github.com/raven-clown/mcp-go-next/jsonrpc"
@@ -32,6 +33,9 @@ type Request struct {
 	state *requestState
 	// reg is the registry snapshot the request started with, so a change made meanwhile does not show.
 	reg *snapshot
+	// toolsets and readOnly are set by dispatch from the toolset selector, after middleware has run.
+	toolsets []string
+	readOnly bool
 }
 
 type requestState struct {
@@ -51,6 +55,9 @@ func (r *Request) DecodeParams(v any) error {
 	}
 	return nil
 }
+
+// Toolsets returns the toolsets this request may see, sorted, with DefaultToolset always included.
+func (r *Request) Toolsets() []string { return slices.Clone(r.toolsets) }
 
 // markDone records that the response is being written. Notifications after this are refused.
 func (r *Request) markDone() {
