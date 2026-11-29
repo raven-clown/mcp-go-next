@@ -78,6 +78,12 @@ type Server struct {
 	// methods and chain are swapped whole on change, so requests read them without locks.
 	methods atomic.Pointer[map[string]Handler]
 	chain   atomic.Pointer[Handler]
+
+	// regMu serializes registry changes; readers load registry without it.
+	regMu    sync.Mutex
+	registry atomic.Pointer[snapshot]
+	// onChange, when set, hears about each kind of registry change after it is published.
+	onChange func(changeKind)
 }
 
 func NewServer(info Info, opts ...ServerOption) *Server {
@@ -93,6 +99,8 @@ func NewServer(info Info, opts ...ServerOption) *Server {
 	empty := map[string]Handler{}
 	s.methods.Store(&empty)
 	s.rebuild()
+	s.registry.Store(newSnapshot())
+	s.registerBuiltins()
 	return s
 }
 
@@ -189,6 +197,7 @@ func (s *Server) observe(req *Request, call func()) {
 }
 
 func (s *Server) serve(ctx context.Context, req *Request) (res protocol.Result, err error) {
+	req.reg = s.registry.Load()
 	defer func() {
 		if p := recover(); p != nil {
 			s.logError(fmt.Errorf("mcp: panic serving %s: %v\n%s", req.Method, p, debug.Stack()))

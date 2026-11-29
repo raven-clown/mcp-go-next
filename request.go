@@ -30,6 +30,8 @@ type Request struct {
 	principal *Principal
 	// state is a pointer so middleware can copy a Request.
 	state *requestState
+	// reg is the registry snapshot the request started with, so a change made meanwhile does not show.
+	reg *snapshot
 }
 
 type requestState struct {
