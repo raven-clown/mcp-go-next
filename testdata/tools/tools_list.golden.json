@@ -1,0 +1,88 @@
+{
+  "_meta": {
+    "io.modelcontextprotocol/serverInfo": {
+      "name": "t",
+      "version": "1"
+    }
+  },
+  "resultType": "complete",
+  "ttlMs": 0,
+  "cacheScope": "private",
+  "tools": [
+    {
+      "name": "echo",
+      "description": "Return the number.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "weather",
+      "title": "Weather",
+      "description": "Current weather for a city.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "description": "City name",
+            "type": "string"
+          },
+          "units": {
+            "enum": [
+              "metric",
+              "imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "tempC": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "tempC"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "_meta": {
+        "io.example/owner": "weather-team"
+      }
+    }
+  ]
+}

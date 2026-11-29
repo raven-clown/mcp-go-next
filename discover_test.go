@@ -30,7 +30,7 @@ func TestDiscoverCapabilities(t *testing.T) {
 	}{
 		{"empty", nil, nil, `{"logging":{}}`},
 		{"tool", nil, func(sn *snapshot) {
-			sn.tools.items["t"] = protocol.Tool{Name: "t"}
+			sn.tools.items["t"] = toolEntry{tool: protocol.Tool{Name: "t"}}
 		}, `{"logging":{},"tools":{}}`},
 		{"prompt", nil, func(sn *snapshot) {
 			sn.prompts.items["p"] = protocol.Prompt{Name: "p"}
@@ -59,7 +59,7 @@ func TestDiscoverCapabilities(t *testing.T) {
 func TestDiscoverNotificationsNeedBroker(t *testing.T) {
 	s := NewServer(Info{Name: "t", Version: "1"})
 	s.update(func(sn *snapshot) {
-		sn.tools.items["t"] = protocol.Tool{Name: "t"}
+		sn.tools.items["t"] = toolEntry{tool: protocol.Tool{Name: "t"}}
 		sn.resources.items["file:///a"] = protocol.Resource{URI: "file:///a", Name: "a"}
 	})
 	s.notifies = true

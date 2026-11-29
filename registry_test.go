@@ -20,7 +20,7 @@ import (
 func setTools(s *Server, names ...string) {
 	s.update(func(sn *snapshot) {
 		for _, n := range names {
-			sn.tools.items[n] = protocol.Tool{Name: n}
+			sn.tools.items[n] = toolEntry{tool: protocol.Tool{Name: n}}
 		}
 	}, changeTools)
 }
@@ -373,7 +373,7 @@ func BenchmarkRegisterOneByOne(b *testing.B) {
 				s := NewServer(Info{Name: "t", Version: "1"})
 				for i := range n {
 					name := fmt.Sprintf("t%06d", i)
-					s.update(func(sn *snapshot) { sn.tools.items[name] = protocol.Tool{Name: name} }, changeTools)
+					s.update(func(sn *snapshot) { sn.tools.items[name] = toolEntry{tool: protocol.Tool{Name: name}} }, changeTools)
 				}
 			}
 		})
