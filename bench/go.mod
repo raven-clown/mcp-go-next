@@ -5,7 +5,7 @@ go 1.27.4
 replace github.com/raven-clown/mcp-go-next => ../
 
 require (
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/mark3labs/mcp-go v1.6.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/raven-clown/mcp-go-next v0.0.0
