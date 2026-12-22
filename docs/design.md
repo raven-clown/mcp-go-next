@@ -237,7 +237,7 @@ mcpkit shows that conformance alone does not draw users. The focus here is the p
 
 ## Module and packages
 
-Module path `github.com/raven-clown/mcp-go-next`. The root package is named `mcp`. mcp-go-next targets the latest Go release only (1.27.4 today). `go.mod` names it, CI reads it from there, and a `chore/` pull request bumps it after each Go release.
+Module path `github.com/raven-clown/mcp-go-next`. The root package is named `mcp`. mcp-go-next targets the latest Go release only (1.27.5 today). `go.mod` names it, CI reads it from there, and a `chore/` pull request bumps it after each Go release.
 
 | Package | Purpose |
 |---|---|
