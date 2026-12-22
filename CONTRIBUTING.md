@@ -13,7 +13,7 @@ Thanks for wanting to help. Bug reports, ideas, docs fixes and code are all welc
 
 ## Set up
 
-You need the latest Go release (1.27.4 today, the version in `go.mod`). `golangci-lint` v2 is optional but CI runs it. Node LTS is only needed to run the conformance suite.
+You need the latest Go release (1.27.5 today, the version in `go.mod`). `golangci-lint` v2 is optional but CI runs it. Node LTS is only needed to run the conformance suite.
 
 ```shell
 git clone https://github.com/raven-clown/mcp-go-next
